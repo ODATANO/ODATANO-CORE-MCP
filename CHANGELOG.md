@@ -6,6 +6,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-06
+
+Needs ODATANO 2.0.0 on a direct host.
+
+### Added
+
+- **`build_plutus_transaction`**: several script inputs with their own
+  redeemers or reference scripts, mints under several policies, withdrawals
+  and stake certificates in one transaction, outputs in the given order.
+- **Read tools**: `get_transaction_confirmations`, `get_metadata_by_label`,
+  `decode_plutus_data`, `get_first_activity` and `get_epoch_data_gaps`.
+- **`get_usage`**: units left, validity and the last calls of an API key,
+  or the grant and its admitted calls for an agent grant of a direct
+  instance.
+- **Paging**: `limit` and `skip` on `get_utxos`, `get_address_assets` and
+  `get_transaction_metadata`; `skip` on `get_asset_history` and
+  `get_address_transactions`.
+- **Watching an address**: `sinceTime` and `waitMs` on
+  `get_address_transactions`.
+- **Build parameters**: `protectInputsJson` on `build_ada_transfer`,
+  `build_mint_transaction` and `build_plutus_spend`; `outputDatumCbor` and
+  `ensureMinAda` on `build_ada_transfer` and `build_multi_asset_transfer`;
+  `extraOutputsJson` and a policy per mint action on
+  `build_mint_transaction`.
+- **`query_entity` offers all 36 chain entity sets**: the ledger state
+  (`Ledger*`), the snapshots per epoch, `EpochParameters`,
+  `EpochStakeDistributions`, `EpochPoolStakes` and the certificates,
+  withdrawals, datums and redeemers of transactions.
+- **Analytics**: `analytics_concentration` and `analytics_distribution`;
+  the window `all`; the daily tables `stake` and `scriptUsers`; the
+  rankings `scriptsByUsers`, `delegatedPools` and `votedDReps`.
+
+### Changed
+
+- **`query_entity` describes the reads the large entity sets answer**: a
+  filter on an indexed field, the order of an index, a count with an `eq`
+  filter. Any other read is refused with 400 `ODATANO_QUERY_NOT_INDEXED`,
+  a read over the read timeout of the host with 503 `ODATANO_QUERY_TIMEOUT`.
+  The sets that hold what a `get_*` read stored are named: they show a row
+  only for the cache time of the host. `Assets` needs an `eq` filter on
+  `unit`, `TransactionInputAssets` one on `input_txSeq`; a large set pages
+  by a range on an indexed field instead of a deep `skip`.
+- `get_utxos` by credential reads the UTxO set the host crawled, else Koios.
+- `get_asset_history`, `get_address_transactions` and
+  `get_transaction_metadata` describe the fields the host returns.
+- README: the Docker example runs with Koios and a login.
+
+### Removed
+
+- `ODATANO_ODATA_SERVICE`: the read service is `cardano` on every 2.0.0 host.
+- `get_transaction` with `includeInputsOutputs` makes one keyed read. The
+  second read for hosts up to 2.0.0-rc.1 is gone.
+
 ## [0.8.0] - 2026-11-26
 
 Needs ODATANO 2.0.0-rc.52 on a direct host.

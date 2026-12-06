@@ -29,7 +29,7 @@ export function trimResult(payload: unknown, opts: TrimOptions): unknown {
       if (value.length > opts.maxRows) {
         // Arrays cannot carry a marker without changing element types, so
         // the truncation notice is appended as a final string element.
-        kept.push(`… ${value.length - opts.maxRows} more item(s) truncated (limit ${opts.maxRows}); narrow with $filter/$top or increase ODATANO_MCP_MAX_ROWS`);
+        kept.push(`… ${value.length - opts.maxRows} more item(s) truncated (limit ${opts.maxRows}); narrow with $filter/$top, page with skip or increase ODATANO_MCP_MAX_ROWS`);
       }
       return kept;
     }

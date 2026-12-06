@@ -15,6 +15,8 @@ export type ToolResult = {
 export interface RunOptions<A> {
   /** Keep CBOR/script hex fields verbatim (tools whose job is returning them). */
   keepCbor?: boolean;
+  /** Keep arrays whole: results that are wrong when cut and that the host already bounds. */
+  keepRows?: boolean;
   /** Turn an upstream 404 into `{ found: false, ...detail(args) }` instead of an error. */
   notFoundAs?: (args: A) => Record<string, unknown>;
 }
@@ -40,7 +42,8 @@ export function makeRunner(ctx: ToolContext) {
     return async (args: A): Promise<ToolResult> => {
       try {
         const raw = await fn(args);
-        const result = trimResult(raw, { maxRows: ctx.config.maxRows, keepCbor: opts.keepCbor });
+        const maxRows = opts.keepRows ? Infinity : ctx.config.maxRows;
+        const result = trimResult(raw, { maxRows, keepCbor: opts.keepCbor });
         return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
       } catch (err) {
         if (err instanceof OdatanoApiError) {

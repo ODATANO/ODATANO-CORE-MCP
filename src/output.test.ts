@@ -7,6 +7,7 @@ test('trimResult caps arrays and appends a truncation notice', () => {
   assert.equal(out.value.length, 4);
   assert.deepEqual(out.value.slice(0, 3), [1, 2, 3]);
   assert.match(String(out.value[3]), /2 more item\(s\) truncated/);
+  assert.deepEqual(trimResult({ value: [1, 2, 3, 4, 5] }, { maxRows: Infinity }), { value: [1, 2, 3, 4, 5] });
 });
 
 test('trimResult elides long CBOR fields unless keepCbor', () => {

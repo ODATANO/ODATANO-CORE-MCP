@@ -1,6 +1,6 @@
 {
   "name": "@odatano/core-mcp",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "MCP server for Cardano: chain reads, analytics and unsigned DeFi transactions (transfers, mints, Plutus V3 spends), verified and submitted after wallet signing",
   "license": "Apache-2.0",
   "publishConfig": {
@@ -23,7 +23,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "test": "tsc -p tsconfig.test.json && node --test .test-dist/schemas.test.js .test-dist/output.test.js .test-dist/client.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test .test-dist/schemas.test.js .test-dist/output.test.js .test-dist/client.test.js .test-dist/tools.test.js",
     "integration": "npm run build && node scripts/integration-mcp.mjs",
     "prepublishOnly": "npm run build"
   },

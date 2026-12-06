@@ -18,22 +18,27 @@ import { buildServer, detectCapabilities } from '../dist/server.js';
 const CORE_TOOLS = [
   // read
   'get_network_info', 'get_latest_block', 'get_block', 'get_epoch', 'get_protocol_parameters',
-  'get_transaction', 'get_transaction_metadata', 'parse_transaction_cbor',
+  'get_transaction', 'get_transaction_confirmations', 'get_transaction_metadata', 'get_metadata_by_label',
+  'parse_transaction_cbor', 'decode_plutus_data',
   'get_address', 'get_utxos', 'get_address_assets', 'get_address_transactions',
   'get_asset_info', 'get_asset_history', 'get_account', 'get_pool', 'get_drep',
+  'get_first_activity', 'get_epoch_data_gaps',
   // query
   'query_entity',
   // build
   'build_ada_transfer', 'build_metadata_transaction', 'build_multi_asset_transfer', 'build_mint_transaction',
-  'build_plutus_spend', 'set_collateral', 'get_build_details',
+  'build_plutus_spend', 'build_plutus_transaction', 'set_collateral', 'get_build_details',
   'derive_script_address', 'extract_payment_key_hash',
   // sign / submit
   'create_signing_request', 'get_signing_request', 'verify_signature',
   'verify_data_signature', 'submit_signed_transaction', 'submit_verified_transaction', 'get_submission_status',
+  // key
+  'get_usage',
 ];
 const ANALYTICS_TOOLS = [
   'analytics_overview', 'analytics_key_figures', 'analytics_daily', 'analytics_top', 'analytics_epochs',
   'analytics_metrics', 'analytics_metric', 'analytics_series', 'analytics_compare', 'analytics_anomalies',
+  'analytics_concentration', 'analytics_distribution',
 ];
 // Operator tools and the lists the gateway closes: never part of this server.
 const NEVER = [
@@ -101,6 +106,12 @@ const rejects = [
   ['submit_signed_transaction', { signedTxCbor: '84a4' }], // neither buildId nor network
   ['query_entity', { entity: 'NotAnEntity' }],
   ['parse_transaction_cbor', { cbor: '84a' }],
+  ['decode_plutus_data', { cbor: 'd87' }],
+  ['get_first_activity', {}],
+  ['get_first_activity', { policies: ['abc'] }],
+  ['get_address_transactions', { address: 'addr_test1qqetxfc069tpemq25f954mrg2rxsr9jgvqe78hvyn9zuxxdvaqvlg96unszfywdfrjwq0m8zp0m7wjza0n2pfeep5h7qw62gd8', waitMs: 5000 }],
+  ['get_metadata_by_label', { label: 'msg' }],
+  ['build_plutus_transaction', { senderAddress: 'addr_test1qqetxfc069tpemq25f954mrg2rxsr9jgvqe78hvyn9zuxxdvaqvlg96unszfywdfrjwq0m8zp0m7wjza0n2pfeep5h7qw62gd8' }],
 ];
 for (const [name, args] of rejects) {
   const res = await offline.callTool({ name, arguments: args })
@@ -139,11 +150,17 @@ if (process.env.ODATANO_LIVE === '1') {
   if (block.found === false) fail(`fixture block not found: ${F.block}`);
   const tx = await call('get_transaction', { hash: F.tx, includeInputsOutputs: true });
   if (tx.found === false) fail(`fixture tx not found: ${F.tx}`);
-  await call('get_utxos', { address: F.address });
+  const depth = await call('get_transaction_confirmations', { txHash: F.tx });
+  if (!(depth.confirmations > 0)) fail('fixture tx has no confirmations');
+  await call('get_utxos', { address: F.address, limit: 5 });
   await call('get_pool', { poolId: F.pool });
   await call('get_protocol_parameters');
   const q = await call('query_entity', { entity: 'Blocks', top: 1, orderby: 'height desc' });
   if (!Array.isArray(q.rows)) fail('query_entity did not return rows');
+  const refused = await live.callTool({ name: 'query_entity', arguments: { entity: 'Transactions', filter: 'fee gt 500000', top: 1 } });
+  if (!refused.isError || !/ODATANO_QUERY_NOT_INDEXED/.test(refused.content?.[0]?.text ?? '')) fail('a filter on a field without an index was not refused');
+  const datum = await call('decode_plutus_data', { cbor: 'd8799f1a000f4240ff' });
+  if (datum.plutusData?.constructor !== 0) fail('decode_plutus_data returned no constructor 0');
   const missing = await call('get_block', { hash: 'f'.repeat(64) });
   if (missing.found !== false) fail('unknown block should yield found:false');
   const kh = await call('extract_payment_key_hash', { address: F.address });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildQueryString, OdatanoApiError, OdatanoClient, odataLiteral, stripODataNoise } from './client.js';
+import { buildQueryString, functionCall, OdatanoApiError, OdatanoClient, odataLiteral, stripODataNoise } from './client.js';
 import { loadConfig } from './config.js';
 import { sinceDay } from './tools/analytics.js';
 
@@ -9,6 +9,14 @@ test('odataLiteral quotes strings, escapes quotes, leaves numbers and GUIDs bare
   assert.equal(odataLiteral("o'neil"), "'o''neil'");
   assert.equal(odataLiteral('2B8216B4-28B5-292A-4B13-075CF37B2643'), '2b8216b4-28b5-292a-4b13-075cf37b2643');
   assert.equal(odataLiteral('a'.repeat(64)), `'${'a'.repeat(64)}'`);
+  assert.equal(odataLiteral('2026-11-01T00:00:00Z'), '2026-11-01T00:00:00Z');
+  assert.equal(odataLiteral('2026-11-01T00:00:00.250Z'), '2026-11-01T00:00:00.250Z');
+  assert.equal(odataLiteral('2026-11-01'), "'2026-11-01'");
+});
+
+test('functionCall leaves undefined out and sends null as null', () => {
+  assert.equal(functionCall('GetGrantStatus'), 'GetGrantStatus()');
+  assert.equal(functionCall('f', { a: 'x', b: undefined, c: null, d: 2 }), "f(a='x',c=null,d=2)");
 });
 
 test('buildQueryString emits only provided options, encoded', () => {
@@ -29,11 +37,11 @@ test('loadConfig defaults + prefix normalisation + validation', () => {
   assert.equal(c.baseUrl, 'https://api.preprod.odatano.dev');
   assert.equal(c.servicePrefix, '/odata/v4');
   assert.equal(c.services.odata, 'cardano');
+  assert.equal(c.services.agent, 'cardano-agent');
   assert.equal(c.maxRows, 50);
-  const d = loadConfig({ ODATANO_ACCESS_URL: 'https://h/', ODATANO_SERVICE_PREFIX: 'api/', ODATANO_ODATA_SERVICE: 'cardano-odata' });
+  const d = loadConfig({ ODATANO_ACCESS_URL: 'https://h/', ODATANO_SERVICE_PREFIX: 'api/' });
   assert.equal(d.baseUrl, 'https://h');
   assert.equal(d.servicePrefix, '/api');
-  assert.equal(d.services.odata, 'cardano-odata');
   assert.throws(() => loadConfig({ ODATANO_TIMEOUT_MS: '-1' }), /Invalid ODATANO_TIMEOUT_MS/);
 });
 

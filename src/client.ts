@@ -45,10 +45,13 @@ export interface EntityQuery {
   count?: boolean;
 }
 
+/** A function parameter: undefined is left out, null is sent as an explicit null. */
+export type FunctionParam = string | number | null | undefined;
+
 /**
  * Minimal OData V4 client for the ODATANO services: unbound actions (POST,
  * JSON body) for reads, builds and signing, entity reads for the query tool,
- * and one bound action on a submission (CheckSubmissionStatus).
+ * one bound action on a submission (CheckSubmissionStatus) and functions (GET).
  */
 export class OdatanoClient {
   constructor(private readonly config: OdatanoMcpConfig) {}
@@ -58,13 +61,28 @@ export class OdatanoClient {
   }
 
   /** POST <service>/<name> with the provided parameters as JSON body (undefined dropped). */
-  async callAction(service: ServiceKey, name: string, params: Record<string, unknown> = {}): Promise<unknown> {
+  async callAction(
+    service: ServiceKey,
+    name: string,
+    params: Record<string, unknown> = {},
+    timeoutMs?: number,
+  ): Promise<unknown> {
     const body: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(params)) {
       if (value === undefined) continue;
       body[key] = value;
     }
-    return this.request('POST', `${this.serviceUrl(service)}/${name}`, body);
+    return this.request('POST', `${this.serviceUrl(service)}/${name}`, body, timeoutMs);
+  }
+
+  /** GET <service>/<name>(p1=...,p2=...): an unbound function. */
+  async callFunction(service: ServiceKey, name: string, params: Record<string, FunctionParam> = {}): Promise<unknown> {
+    return this.request('GET', `${this.serviceUrl(service)}/${functionCall(name, params)}`);
+  }
+
+  /** GET <base>/me: units, validity and usage of an API key. Free. */
+  async gatewayMe(): Promise<unknown> {
+    return this.request('GET', `${this.config.baseUrl}/me`);
   }
 
   /** POST <service>/<Entity>(<key>)/<Service>.<name> — bound action on one entity. */
@@ -103,14 +121,9 @@ export class OdatanoClient {
     return this.request('GET', `${this.analyticsUrl()}/${entity}${buildQueryString(query)}`);
   }
 
-  /** GET <astra>/<name>(p1=...,p2=...): getWindow, getSeries, compare, getAnomalies. */
+  /** GET <astra>/<name>(p1=...,p2=...): getWindow, getSeries, compare, getConcentration, ... */
   async analyticsFunction(name: string, params: Record<string, string | number | undefined> = {}): Promise<unknown> {
-    const parts: string[] = [];
-    for (const [key, value] of Object.entries(params)) {
-      if (value === undefined || value === null || value === '') continue;
-      parts.push(`${key}=${odataLiteral(value)}`);
-    }
-    return this.request('GET', `${this.analyticsUrl()}/${name}(${parts.join(',')})`);
+    return this.request('GET', `${this.analyticsUrl()}/${functionCall(name, params)}`);
   }
 
   /** Does the host serve ODATANO ASTRA? `closed` is a 403, `absent` a 404 or no answer. */
@@ -149,12 +162,17 @@ export class OdatanoClient {
     return headers;
   }
 
-  private async request(method: 'GET' | 'POST', url: string, body?: unknown): Promise<unknown> {
+  private async request(
+    method: 'GET' | 'POST',
+    url: string,
+    body?: unknown,
+    timeoutMs = this.config.timeoutMs,
+  ): Promise<unknown> {
     const response = await fetch(url, {
       method,
       headers: this.headers(body !== undefined),
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(this.config.timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     const text = await response.text();
@@ -173,15 +191,27 @@ export class OdatanoClient {
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UTC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
 /**
- * Encode a JS value as an OData URL literal: numbers and Edm.Guid keys are
- * unquoted, everything else is a quoted string with '' escaping.
+ * Encode a JS value as an OData URL literal: numbers, Edm.Guid keys and UTC
+ * timestamps are unquoted, everything else is a quoted string with '' escaping.
  */
 export function odataLiteral(value: string | number): string {
   if (typeof value === 'number') return String(value);
   if (UUID_RE.test(value)) return value.toLowerCase();
+  if (UTC_TIMESTAMP_RE.test(value)) return value;
   return `'${value.replace(/'/g, "''")}'`;
+}
+
+/** `name(p1=...,p2=...)` of an OData function call. */
+export function functionCall(name: string, params: Record<string, FunctionParam> = {}): string {
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === '') continue;
+    parts.push(`${key}=${value === null ? 'null' : odataLiteral(value)}`);
+  }
+  return `${name}(${parts.join(',')})`;
 }
 
 /** Build the `?$filter=...` query string; only provided options are emitted. */
