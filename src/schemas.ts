@@ -87,7 +87,7 @@ export const jsonString = (what: string, kind: 'array' | 'object' | 'any' = 'any
 export const jsonValue = (what: string, kind: 'array' | 'object' | 'any' = 'any') =>
   z.union([
     jsonString(what, kind),
-    kind === 'array' ? z.array(z.unknown()) : kind === 'object' ? z.record(z.unknown()) : z.unknown(),
+    kind === 'array' ? z.array(z.unknown()) : kind === 'object' ? z.record(z.string(), z.unknown()) : z.unknown(),
   ]).transform((v) => (typeof v === 'string' ? v : JSON.stringify(v)));
 
 export const uuid = (what: string) => z.string().uuid(`${what} must be a UUID`);

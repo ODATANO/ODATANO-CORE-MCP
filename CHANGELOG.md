@@ -4,7 +4,22 @@ All notable changes to `@odatano/core-mcp` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.9.1] - 2026-12-28
+
+Needs ODATANO 2.0.0 on a direct host, as 0.9.0 does.
+
+### Security
+
+- `zod` 4 checks the tool inputs. zod 3 can use up the memory on oversized
+  input and has no fix.
+- The lockfile installs `@modelcontextprotocol/sdk` 1.32.3 and fixed versions
+  of `body-parser`, `cross-spawn`, `fast-uri`, `hono`, `ip-address`,
+  `proxy-addr` and `qs`.
+
+### Changed
+
+- `build_plutus_spend` lists `redeemerJson` as required. A call without it
+  fails before it reaches ODATANO.
 
 ## [0.9.0] - 2026-12-06
 
